@@ -12,20 +12,6 @@
     mode: '0755'
     state: directory
 
-- name: Pre Audit Setup | If using git for content set up
-  when: audit_content == 'git'
-  block:
-    - name: Pre Audit Setup | Install git
-      ansible.builtin.package:
-        name: git
-        state: present
-
-    - name: Pre Audit Setup | Retrieve audit content files from git
-      ansible.builtin.git:
-        repo: "{{ audit_file_git }}"
-        dest: "{{ audit_conf_dir }}"
-        version: "{{ audit_git_version }}"
-
 - name: Pre Audit Setup | Copy to audit content files to server
   when: audit_content == 'copy'
   ansible.builtin.copy:

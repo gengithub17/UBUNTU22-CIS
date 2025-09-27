@@ -47,12 +47,6 @@
       ansible.builtin.debug:
         msg: "{{ prelim_mount_point_fs_and_options }}"
 
-- name: "PRELIM | PATCH | Run apt update"
-  tags: always
-  ansible.builtin.package:
-    update_cache: true
-  changed_when: not ubtu22cis_ignore_apt_update_changed_when
-
 - name: Include audit specific variables
   when:
     - run_audit or audit_only
@@ -62,28 +56,6 @@
     - run_audit
   ansible.builtin.include_vars:
     file: audit.yml
-
-- name: Include pre-remediation audit tasks
-  when:
-    - run_audit or audit_only
-    - setup_audit
-  tags: run_audit
-  ansible.builtin.import_tasks:
-    file: pre_remediation_audit.yml
-
-- name: PRELIM | PATCH | Run apt update
-  when:
-    - ubtu22cis_rule_1_2_1_1 or
-      ubtu22cis_rule_1_2_2_1
-  tags: always
-  ansible.builtin.package:
-    update_cache: true
-
-- name: PRELIM | AUDIT | Discover Gnome Desktop Environment
-  tags: always
-  ansible.builtin.stat:
-    path: /usr/share/gnome/gnome-version.xml
-  register: prelim_gnome_present
 
 - name: PRELIM | AUDIT | Discover dconf systemdb
   when: ubtu22cis_gui
@@ -257,79 +229,3 @@
     owner: root
     group: root
     mode: 'go-w'
-
-- name: PRELIM | PATCH | Ensure auditd is installed
-  when:
-    - ubtu22cis_rule_6_3_1_1
-    - "'auditd' not in ansible_facts.packages or
-       'auditd-plugins' not in ansible_facts.packages"
-  tags:
-    - level2-server
-    - level2-workstation
-    - patch
-    - auditd
-    - always
-  ansible.builtin.package:
-    name: ['auditd', 'audispd-plugins']
-    state: present
-
-- name: PRELIM | AUDIT | Audit conf and rules files | list files
-  tags:
-    - patch
-    - auditd
-    - always
-  ansible.builtin.find:
-    path: /etc/audit/
-    file_type: file
-    recurse: true
-    patterns: '*.conf,*.rules'
-  register: prelim_auditd_conf_files
-
-- name: PRELIM | AUDIT | Check if auditd is immutable before changes
-  when: "'auditd' in ansible_facts.packages"
-  tags: always
-  ansible.builtin.shell: auditctl -l | grep -c '-e 2'
-  changed_when: false
-  failed_when: prelim_auditd_immutable_check.rc not in [ 0, 1 ]
-  register: prelim_auditd_immutable_check
-
-- name: PRELIM | AUDIT | 6.3.4.x | Capture information about auditd logfile path | discover file
-  when:
-    - ubtu22cis_rule_6_3_4_1 or
-      ubtu22cis_rule_6_3_4_2 or
-      ubtu22cis_rule_6_3_4_3 or
-      ubtu22cis_rule_6_3_4_4
-  tags:
-    - level2-server
-    - level2-workstation
-    - patch
-    - auditd
-    - rule_6.3.4.1
-    - rule_6.3.4.2
-    - rule_6.3.4.3
-    - rule_6.3.4.4
-  ansible.builtin.shell: "grep ^log_file /etc/audit/auditd.conf | awk '{ print $NF }'"
-  changed_when: false
-  failed_when: prelim_auditd_logfile.rc not in [0, 1]
-  register: prelim_auditd_logfile
-
-- name: PRELIM | PATCH | Install ACL
-  when:
-    - ubtu22cis_rule_7_2_9
-    - "'acl' not in ansible_facts.packages"
-  tags: always
-  ansible.builtin.package:
-    name: acl
-    state: present
-
-## Optional
-
-- name: "Optional | PATCH | UFW firewall force to use /etc/sysctl.conf settings"
-  when:
-    - ubtu22cis_firewall_package == "ufw"
-    - ubtu22cis_ufw_use_sysctl
-  tags: always
-  ansible.builtin.lineinfile:
-    path: /etc/default/ufw
-    regexp: ^IPT_SYSCTL=.*
-    line: IPT_SYSCTL=/etc/sysctl.conf
